@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  host-tests:
+    name: Host unit tests (ASan + UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and run
+        run: make -C test/host
+
+  build:
+    name: Build ${{ matrix.target }} / ${{ matrix.config }}
+    runs-on: ubuntu-latest
+    container:
+      image: espressif/idf:release-v6.1      # ESP-IDF release/v6.1 branch (locally verified on v6.1.1)
+      env:
+        IDF_GIT_SAFE_DIR: '*'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: esp32s3, config: default }
+          - { target: esp32s3, config: hybrid }
+          - { target: esp32s3, config: polling_static }
+          - { target: esp32,   config: default }
+          - { target: esp32c3, config: default }
+          - { target: esp32c6, config: hybrid }
+    steps:
+      - uses: actions/checkout@v4
+      - name: idf.py build
+        shell: bash
+        working-directory: examples/demo
+        run: |
+          . $IDF_PATH/export.sh
+          idf.py -D IDF_TARGET=${{ matrix.target }} \
+                 -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.${{ matrix.config }}" \
+                 build 2>&1 | tee build.log
+          # fail on any compiler warning from this repo's code
+          if grep -E "warning:" build.log | grep -E "components/w5500_native|examples/demo/main"; then
+            echo "::error::compiler warnings in repository code"; exit 1
+          fi

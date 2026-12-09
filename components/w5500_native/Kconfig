@@ -1,0 +1,25 @@
+menu "W5500 native driver"
+
+    config W5500_NATIVE_TCP_TX_OVERLAP
+        bool "Overlap TCP TX buffer writes with the SEND in flight (experimental)"
+        default n
+        help
+            When enabled, w5500_tcp_send() copies the next chunk into the free part of the
+            socket's TX ring while the previous SEND is still on the wire, and commits it
+            (Sn_TX_WR + SEND) once SEND_OK arrives. This hides the SPI copy time behind the
+            transmission.
+
+            When disabled (default), the driver waits for SEND_OK before writing new data,
+            which is the order used by WIZnet's ioLibrary send(). Enable only after verifying
+            on your hardware.
+
+    config W5500_NATIVE_SENDOK_SPIN_US
+        int "SEND_OK busy-poll window (us)"
+        range 0 20000
+        default 2000
+        help
+            After SEND, the driver polls Sn_IR.SEND_OK directly for up to this long before
+            falling back to waiting for the interrupt/event task. A 1518-byte frame takes about
+            125 us at 100 Mbps and 1.2 ms at 10 Mbps. 0 disables the busy-poll.
+
+endmenu
