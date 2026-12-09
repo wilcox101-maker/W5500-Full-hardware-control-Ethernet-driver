@@ -34,7 +34,9 @@ def block(reason: str) -> int:
 
 SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", "\n"}
 WRAPPERS = {"sudo", "env", "command", "builtin", "time", "nohup", "exec", "xargs", "nice",
-            "timeout", "stdbuf", "doas", "eval"}
+            "timeout", "stdbuf", "doas"}
+KEYWORDS = {"if", "then", "else", "elif", "do", "while", "until", "!", "{"}
+VALUE_FLAGS = {"-u", "-g", "-C", "-h", "-p", "-U", "-r", "-t", "-s"}  # sudo/doas/env options with a value
 SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
 GIT_VALUE_OPTS = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path",
                   "--super-prefix", "--config-env"}
@@ -76,10 +78,12 @@ def git_calls(cmd: str, depth: int = 0):
             if re.match(r"^[A-Za-z_]\w*=", w):
                 env.append(w)
                 i += 1
+            elif w in KEYWORDS:
+                i += 1
             elif pathlib.PurePath(w).name in WRAPPERS:
                 i += 1
                 while i < len(seg) and seg[i].startswith("-"):
-                    i += 1
+                    i += 2 if seg[i] in VALUE_FLAGS else 1
                 if pathlib.PurePath(w).name == "timeout" and i < len(seg):
                     i += 1  # duration
             else:
@@ -87,6 +91,9 @@ def git_calls(cmd: str, depth: int = 0):
         if i >= len(seg):
             continue
         name = pathlib.PurePath(seg[i]).name
+        if name == "eval" and depth < 3:
+            yield from git_calls(" ".join(seg[i + 1:]), depth + 1)
+            continue
         if name in SHELLS and depth < 3:
             rest = seg[i + 1:]
             for j, a in enumerate(rest):
