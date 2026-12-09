@@ -31,6 +31,8 @@ jobs:
           - { target: esp32,   config: default }
           - { target: esp32c3, config: default }
           - { target: esp32c6, config: hybrid }
+          - { target: esp32c5, config: default }
+          - { target: esp32c5, config: hybrid }
     steps:
       - uses: actions/checkout@v4
       - name: idf.py build
