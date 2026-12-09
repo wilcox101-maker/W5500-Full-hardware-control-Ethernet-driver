@@ -64,4 +64,8 @@ If 1.1 fails (`VERSIONR=0x00` or `0xff`), check wiring, the CS pin, 3.3 V and GN
 
 ## 7. Other chips (optional)
 
-Build and run section 1 on an ESP32 (pins 14/13/19/15) and an ESP32-C3 or C6 (pins 6/7/2/10).
+Build and run section 1 on an ESP32 (SCLK/MOSI/MISO/CS 14/13/19/15) and an ESP32-C3 or C6 (6/7/2/10).
+
+ESP32-C5 (Node:Buoy) defaults are SCLK 6, MOSI 8, MISO 9, CS 10, INT 4, RST 5. The C5's SPI2 IO_MUX data pins
+(GPIO2 = MTMS, GPIO7) are strapping pins, so MOSI/MISO go through the GPIO matrix instead; 20 MHz is well within
+that path. Avoid GPIO2, 3, 7 and 25-28 (strapping), 13-14 (USB-JTAG) and 16-22 (flash/PSRAM).
