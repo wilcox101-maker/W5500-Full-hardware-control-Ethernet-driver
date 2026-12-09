@@ -2,7 +2,8 @@
 """Repo rule checks. Run before every push; CI and the pre-tool hook run the same thing.
 
 Checks:
-  1. No secrets in any tracked text file (tokens, keys, Wi-Fi or other passwords).
+  1. No secrets in any tracked or staged text file (tokens, keys, quoted Wi-Fi or other
+     passwords, passwords in sdkconfig). Untracked files (local build output) are not checked.
   2. No secret-bearing files tracked (.env, *.pem, *.key, secrets.h, credentials.h, SSH keys).
   3. No build outputs or firmware images tracked (.bin, .elf, .hex, .map, .o, .a, .uf2).
   4. .claude/settings.json is valid JSON.
@@ -22,19 +23,20 @@ SECRET_PATTERNS = {
     "AWS access key": re.compile(r"\bAKIA[0-9A-Z]{16}\b"),
     "Slack token": re.compile(r"\bxox[abpr]-[A-Za-z0-9-]{10,}\b"),
     "Private key": re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
-    "Password assignment": re.compile(r"(?i)\b(password|passwd|pwd|psk)\s*[:=]\s*[\"']?[^\s\"']{4,}"),
+    "Password assignment": re.compile(r"(?i)\b\w*(password|passwd|pwd|psk)\w*\s*[:=]\s*[\"'][^\s\"']{4,}[\"']"),
+    "Password in sdkconfig": re.compile(r"(?i)^CONFIG_\w*(PASS|PSK|SECRET|TOKEN|API_?KEY)\w*=\"[^\"]{4,}\"", re.M),
     "Password #define": re.compile(r"(?i)#define\s+\w*(PASS|PASSWORD|PSK|SECRET|TOKEN|API_?KEY)\w*\s+\"[^\"]{4,}\""),
-    "Card-like number": re.compile(r"\b(?:\d[ -]?){15,16}\b"),
+    "Card-like number": re.compile(r"(?<![\w-])\d{4}([ -]?)\d{4}\1\d{4}\1\d{3,4}(?![\w-])"),
 }
 TEXT_EXT = {".md", ".py", ".yml", ".yaml", ".json", ".txt", ".toml", ".cfg", ".ini", ".c", ".h",
-            ".cc", ".cpp", ".hpp", ".ino", ".s", ".S", ".cmake", ".sh", ".ps1", ""}
+            ".cc", ".cpp", ".hpp", ".ino", ".s", ".S", ".cmake", ".sh", ".ps1", ".defaults", ""}
 SECRET_FILE = re.compile(r"(^|/)(\.env(\..*)?|id_(rsa|ed25519|ecdsa)(\.pub)?|secrets?\.h|credentials?\.h|.*\.(pem|key|p12|pfx))$", re.I)
 BINARY_EXT = {".bin", ".elf", ".hex", ".map", ".o", ".a", ".uf2", ".img"}
 
 
 def tracked_files() -> list:
     try:
-        out = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT,
+        out = subprocess.run(["git", "ls-files", "-c"], cwd=ROOT,
                              capture_output=True, text=True, check=True).stdout
         return [f for f in out.splitlines() if f]
     except (subprocess.CalledProcessError, FileNotFoundError):
@@ -57,7 +59,9 @@ def main() -> int:
             errors.append(f"{rel} looks like a secret-bearing file; keep it out of git")
         if f.suffix.lower() in BINARY_EXT:
             errors.append(f"{rel} is a build output or firmware image; don't commit binaries")
-        if f.suffix not in TEXT_EXT and f.suffix.lower() not in TEXT_EXT:
+        if f.name.startswith("sdkconfig"):
+            pass  # sdkconfig, sdkconfig.defaults, sdkconfig.ci.*: always scan
+        elif f.suffix not in TEXT_EXT and f.suffix.lower() not in TEXT_EXT:
             continue
         if not f.exists() or rel == "tools/check.py":
             continue

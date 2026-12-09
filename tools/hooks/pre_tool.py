@@ -8,7 +8,7 @@ Blocks:
   Bash  - `git push` or `git commit` while tools/check.py fails
         - `git add -A`, `git add .`, `git add --all` (stage explicit paths only)
         - force-push (`--force`, `-f`, `--force-with-lease`) unless the command starts with
-          ALLOW_FORCE_PUSH=1, which Claude may add only after Dale's explicit yes
+          ALLOW_FORCE_PUSH=1, which Claude may add only after the owner's explicit yes
         - a push to main that carries rule, tool, hook or CI changes (AGENTS.md, CLAUDE.md, SECURITY.md,
           tools/, .claude/, .github/): those go through a PR (SECURITY.md)
   Write/Edit/MultiEdit/NotebookEdit
@@ -19,6 +19,7 @@ Python 3.9+, standard library only.
 import json
 import pathlib
 import re
+import shlex
 import subprocess
 import sys
 
@@ -31,23 +32,99 @@ def block(reason: str) -> int:
     return 2
 
 
+SEPARATORS = {"&&", "||", ";", "|", "&", "\n"}
+
+
+def segments(cmd: str) -> list:
+    """Split a shell command into simple commands, with quotes and comments removed.
+
+    Text inside quotes (commit messages) and after # never counts as a git argument."""
+    try:
+        lex = shlex.shlex(cmd.replace("\n", " ; "), posix=True, punctuation_chars=";&|")
+        lex.whitespace_split = True
+        lex.commenters = "#"
+        tokens = list(lex)
+    except ValueError:  # unbalanced quotes: fall back to a plain split
+        tokens = cmd.split()
+    out, cur = [], []
+    for t in tokens:
+        if t in SEPARATORS or set(t) <= set(";&|"):
+            if cur:
+                out.append(cur)
+            cur = []
+        else:
+            cur.append(t)
+    if cur:
+        out.append(cur)
+    return out
+
+
+def git_sub(seg: list):
+    """Return (env, subcommand, args) for a `git ...` segment, else None."""
+    i = 0
+    env = []
+    while i < len(seg) and re.match(r"^[A-Za-z_]\w*=", seg[i]):
+        env.append(seg[i])
+        i += 1
+    if i >= len(seg) or pathlib.PurePath(seg[i]).name != "git":
+        return None
+    i += 1
+    while i < len(seg) and seg[i].startswith("-"):
+        i += 2 if seg[i] in ("-c", "-C") else 1
+    if i >= len(seg):
+        return None
+    return env, seg[i], seg[i + 1:]
+
+
+def is_force(args: list) -> bool:
+    for a in args:
+        if a.startswith("--force") or a == "--mirror":
+            return True
+        if re.match(r"^-[a-zA-Z]*f[a-zA-Z]*$", a):
+            return True
+        if a.startswith("+"):
+            return True
+    return False
+
+
+def targets_main(args: list) -> bool:
+    pos = [a for a in args if not a.startswith("-")]
+    refspecs = pos[1:]
+    if not refspecs:
+        return git("rev-parse", "--abbrev-ref", "HEAD") == "main"
+    for r in refspecs:
+        dst = r.lstrip("+").split(":")[-1]
+        if dst in ("main", "refs/heads/main"):
+            return True
+        if ":" not in r and dst == "HEAD" and git("rev-parse", "--abbrev-ref", "HEAD") == "main":
+            return True
+    return False
+
+
 def check_bash(cmd: str) -> int:
-    # Only police git commands that act on this repo.
     if not re.search(r"\bgit\b", cmd):
         return 0
-    if re.search(r"\bgit\s+add\s+(-A\b|--all\b|\.(\s|$))", cmd):
-        return block("stage explicit paths, never `git add -A` / `git add .` (SECURITY.md).")
-    is_push = re.search(r"\bgit\b[^|;&]*\bpush\b", cmd)
-    if is_push and re.search(r"(\s--force(-with-lease)?\b|\s-f\b|\s\+\S+:)", cmd):
-        if not re.match(r"\s*ALLOW_FORCE_PUSH=1\s", cmd):
-            return block("force-push needs Dale's explicit yes; then prefix the command with "
-                         "ALLOW_FORCE_PUSH=1.")
-    if is_push or re.search(r"\bgit\b[^|;&]*\bcommit\b", cmd):
+    pushes, commits = [], False
+    for seg in segments(cmd):
+        g = git_sub(seg)
+        if not g:
+            continue
+        env, sub, args = g
+        if sub == "add" and any(a in ("-A", "--all", ".") for a in args):
+            return block("stage explicit paths, never `git add -A` / `git add .` (SECURITY.md).")
+        if sub == "push":
+            if is_force(args) and "ALLOW_FORCE_PUSH=1" not in env:
+                return block("force-push needs the owner's explicit yes; then prefix the git "
+                             "command with ALLOW_FORCE_PUSH=1.")
+            pushes.append(args)
+        if sub == "commit":
+            commits = True
+    if pushes or commits:
         r = subprocess.run([sys.executable, str(ROOT / "tools" / "check.py")],
                            capture_output=True, text=True, cwd=ROOT)
         if r.returncode != 0:
             return block("tools/check.py failed; fix these first:\n" + r.stdout.strip())
-    if is_push and pushes_to_main(cmd):
+    if any(targets_main(a) for a in pushes):
         guarded = [f for f in unpushed_files() if GUARDED.match(f)]
         if guarded:
             return block("rules, tools, hooks and CI change only through a PR, not a push to main: "
@@ -61,13 +138,6 @@ GUARDED = re.compile(r"^(AGENTS\.md|CLAUDE\.md|SECURITY\.md|tools/|\.claude/|\.g
 def git(*args) -> str:
     r = subprocess.run(["git", *args], capture_output=True, text=True, cwd=ROOT)
     return r.stdout.strip() if r.returncode == 0 else ""
-
-
-def pushes_to_main(cmd: str) -> bool:
-    if re.search(r"(\s|:)(refs/heads/)?main(\s|$)", cmd):
-        return True
-    explicit = re.search(r"\bpush\b(?:\s+-\S+)*\s+\S+\s+\S+", cmd)
-    return not explicit and git("rev-parse", "--abbrev-ref", "HEAD") == "main"
 
 
 def unpushed_files() -> list:
