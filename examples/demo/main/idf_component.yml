@@ -1,0 +1,4 @@
+dependencies:
+  idf: ">=6.0"
+  w5500_native:
+    path: ../../../components/w5500_native

@@ -1,0 +1,76 @@
+menu "W5500 native example"
+
+    config W5500_SPI_HOST
+        int "SPI host (1 = SPI2_HOST, 2 = SPI3_HOST where the chip has one)"
+        range 1 2
+        default 1
+        help
+            ESP32-C2/C3/C5/C6/H2 have only SPI2_HOST; 2 falls back to SPI2_HOST there.
+    config W5500_SCLK_GPIO
+        int "SCLK GPIO"
+        default 12 if IDF_TARGET_ESP32S3
+        default 14 if IDF_TARGET_ESP32
+        default 6
+    config W5500_MOSI_GPIO
+        int "MOSI GPIO"
+        default 11 if IDF_TARGET_ESP32S3
+        default 13 if IDF_TARGET_ESP32
+        default 7
+    config W5500_MISO_GPIO
+        int "MISO GPIO"
+        default 13 if IDF_TARGET_ESP32S3
+        default 19 if IDF_TARGET_ESP32
+        default 2
+    config W5500_CS_GPIO
+        int "CS GPIO"
+        default 10 if IDF_TARGET_ESP32S3
+        default 15 if IDF_TARGET_ESP32
+        default 10
+    config W5500_INT_GPIO
+        int "INTn GPIO (-1 = polling)"
+        range -1 64
+        default 4
+    config W5500_RST_GPIO
+        int "RSTn GPIO (-1 = not wired)"
+        range -1 64
+        default 5
+    config W5500_SPI_CLOCK_MHZ
+        int "SPI clock (MHz)"
+        range 1 80
+        default 20
+
+    config W5500_STATIC_IP
+        bool "Static IPv4 instead of DHCP"
+        default n
+    if W5500_STATIC_IP
+        config W5500_IP_ADDR
+            string "IP address"
+            default "192.168.1.50"
+        config W5500_NETMASK
+            string "Netmask"
+            default "255.255.255.0"
+        config W5500_GATEWAY
+            string "Gateway"
+            default "192.168.1.1"
+        config W5500_DNS
+            string "DNS server"
+            default "192.168.1.1"
+    endif
+    config W5500_HOSTNAME
+        string "DHCP hostname"
+        default "esp-w5500"
+
+    config W5500_HTTP_HOST
+        string "Host for the HTTPS GET demo"
+        default "example.com"
+    config W5500_ECHO_PORT
+        int "TCP/UDP echo server port"
+        default 7
+    config W5500_HYBRID
+        bool "Hybrid mode: also run lwIP/esp_netif on socket 0 (esp_http_client demo)"
+        default n
+        help
+            Socket 0 becomes a MACRAW interface for ESP-IDF's lwIP stack with its own DHCP
+            address; sockets 1-7 stay on the W5500 hardware stack.
+
+endmenu

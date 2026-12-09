@@ -1,0 +1,15 @@
+version: "3.0.0"
+description: "WIZnet W5500 native ESP-IDF driver: hardwired TCP/IP stack with 8 hardware sockets (TCP/UDP/IPRAW/MACRAW), poll/non-blocking I/O, DHCP/DNS/SNTP/ping, TLS (mbedTLS 4), and optional hybrid lwIP mode"
+license: "Apache-2.0"
+url: "https://github.com/wilcox101-maker/W5500-Full-hardware-control-Ethernet-driver"
+repository: "https://github.com/wilcox101-maker/W5500-Full-hardware-control-Ethernet-driver.git"
+issues: "https://github.com/wilcox101-maker/W5500-Full-hardware-control-Ethernet-driver/issues"
+tags:
+  - ethernet
+  - w5500
+  - wiznet
+  - spi
+  - toe
+  - tcp
+dependencies:
+  idf: ">=6.0"
