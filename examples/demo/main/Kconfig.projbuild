@@ -15,11 +15,16 @@ menu "W5500 native example"
         int "MOSI GPIO"
         default 11 if IDF_TARGET_ESP32S3
         default 13 if IDF_TARGET_ESP32
+        default 8 if IDF_TARGET_ESP32C5
         default 7
+        help
+            ESP32-C5: GPIO7 and GPIO2 (the SPI2 IO_MUX data pins) are strapping pins, so the C5 defaults use
+            GPIO8 (MOSI) and GPIO9 (MISO) through the GPIO matrix.
     config W5500_MISO_GPIO
         int "MISO GPIO"
         default 13 if IDF_TARGET_ESP32S3
         default 19 if IDF_TARGET_ESP32
+        default 9 if IDF_TARGET_ESP32C5
         default 2
     config W5500_CS_GPIO
         int "CS GPIO"

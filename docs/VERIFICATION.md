@@ -33,6 +33,8 @@ There is no published W5500 errata sheet. ioLibrary's "erratum 1" workaround in 
 | esp32 | default | 0 errors, 0 warnings | 0x76150 | 54% |
 | esp32c3 | default | 0 errors, 0 warnings | 0x80260 | 50% |
 | esp32c6 | hybrid | 0 errors, 0 warnings | 0xBED90 | 25% |
+| esp32c5 | default | 0 errors, 0 warnings | 0x85A00 | 48% |
+| esp32c5 | hybrid | 0 errors, 0 warnings | 0xBDE30 | 26% |
 
 ## Defects found and fixed in the review sweep
 

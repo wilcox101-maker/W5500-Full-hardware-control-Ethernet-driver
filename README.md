@@ -6,7 +6,7 @@ An ESP-IDF driver for the **WIZnet W5500** that uses the chip as designed. Its *
 
 An optional **hybrid mode** runs ESP-IDF's lwIP stack on socket 0 at the same time, so `esp_http_client`, `esp-mqtt`, `esp-tls` and BSD sockets work too, while sockets 1–7 stay on the hardware stack.
 
-> **Status:** builds cleanly on ESP-IDF v6.1.1 for ESP32, ESP32-S3, ESP32-C3 and ESP32-C6. The protocol code passes 149 host unit tests under AddressSanitizer and UBSan. **Not yet tested on hardware.** See [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md).
+> **Status:** builds cleanly on ESP-IDF v6.1.1 for ESP32, ESP32-S3, ESP32-C3, ESP32-C5 and ESP32-C6. The protocol code passes 149 host unit tests under AddressSanitizer and UBSan. **Not yet tested on hardware.** See [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md).
 
 ## Features
 
@@ -101,7 +101,7 @@ make -C test/host                           # 149 checks, ASan + UBSan
 cd examples/demo && idf.py -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.hybrid" build
 ```
 
-CI runs the host tests and builds the example for ESP32, ESP32-S3, ESP32-C3 and ESP32-C6 in several configurations.
+CI runs the host tests and builds the example for ESP32, ESP32-S3, ESP32-C3, ESP32-C5 and ESP32-C6 in several configurations.
 
 ## Documentation
 

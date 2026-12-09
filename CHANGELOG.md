@@ -1,5 +1,8 @@
 # Changelog
 
+## Unreleased
+- CI builds the example for ESP32-C5 (default and hybrid); example pin defaults for the C5 avoid its strapping pins.
+
 ## 3.0.0 (2026-12-09)
 
 First repository release. The component is `components/w5500_native`.
