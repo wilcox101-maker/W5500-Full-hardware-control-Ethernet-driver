@@ -32,48 +32,79 @@ def block(reason: str) -> int:
     return 2
 
 
-SEPARATORS = {"&&", "||", ";", "|", "&", "\n"}
+SEPARATORS = {"&&", "||", ";", "|", "&", "(", ")", "\n"}
+WRAPPERS = {"sudo", "env", "command", "builtin", "time", "nohup", "exec", "xargs", "nice",
+            "timeout", "stdbuf", "doas", "eval"}
+SHELLS = {"sh", "bash", "zsh", "dash", "ksh"}
+GIT_VALUE_OPTS = {"-c", "-C", "--git-dir", "--work-tree", "--namespace", "--exec-path",
+                  "--super-prefix", "--config-env"}
 
 
 def segments(cmd: str) -> list:
     """Split a shell command into simple commands, with quotes and comments removed.
 
-    Text inside quotes (commit messages) and after # never counts as a git argument."""
+    Text inside quotes (commit messages) and after # never counts as a git argument;
+    ( ) and $( ) are split like ; so subshells are checked too."""
     try:
-        lex = shlex.shlex(cmd.replace("\n", " ; "), posix=True, punctuation_chars=";&|")
+        lex = shlex.shlex(cmd.replace("\n", " ; "), posix=True, punctuation_chars=";&|()")
         lex.whitespace_split = True
         lex.commenters = "#"
         tokens = list(lex)
     except ValueError:  # unbalanced quotes: fall back to a plain split
-        tokens = cmd.split()
+        tokens = cmd.replace("(", " ( ").replace(")", " ) ").split()
     out, cur = [], []
     for t in tokens:
-        if t in SEPARATORS or set(t) <= set(";&|"):
+        t = t.strip("`")
+        if t in SEPARATORS or (t and set(t) <= set(";&|()")):
             if cur:
                 out.append(cur)
             cur = []
-        else:
-            cur.append(t)
+        elif t and t not in ("$", "!", "{", "}"):
+            cur.append(t.lstrip("$"))
     if cur:
         out.append(cur)
     return out
 
 
-def git_sub(seg: list):
-    """Return (env, subcommand, args) for a `git ...` segment, else None."""
-    i = 0
-    env = []
-    while i < len(seg) and re.match(r"^[A-Za-z_]\w*=", seg[i]):
-        env.append(seg[i])
+def git_calls(cmd: str, depth: int = 0):
+    """Yield (env, subcommand, args) for every git command in cmd, looking through
+    wrappers (sudo, env, xargs, time ...) and `sh -c '...'` strings."""
+    for seg in segments(cmd):
+        i, env = 0, []
+        while i < len(seg):
+            w = seg[i]
+            if re.match(r"^[A-Za-z_]\w*=", w):
+                env.append(w)
+                i += 1
+            elif pathlib.PurePath(w).name in WRAPPERS:
+                i += 1
+                while i < len(seg) and seg[i].startswith("-"):
+                    i += 1
+                if pathlib.PurePath(w).name == "timeout" and i < len(seg):
+                    i += 1  # duration
+            else:
+                break
+        if i >= len(seg):
+            continue
+        name = pathlib.PurePath(seg[i]).name
+        if name in SHELLS and depth < 3:
+            rest = seg[i + 1:]
+            for j, a in enumerate(rest):
+                if a.startswith("-") and "c" in a[1:] and not a.startswith("--") and j + 1 < len(rest):
+                    yield from git_calls(rest[j + 1], depth + 1)
+                    break
+            continue
+        if name != "git":
+            continue
         i += 1
-    if i >= len(seg) or pathlib.PurePath(seg[i]).name != "git":
-        return None
-    i += 1
-    while i < len(seg) and seg[i].startswith("-"):
-        i += 2 if seg[i] in ("-c", "-C") else 1
-    if i >= len(seg):
-        return None
-    return env, seg[i], seg[i + 1:]
+        while i < len(seg) and seg[i].startswith("-"):
+            i += 2 if seg[i] in GIT_VALUE_OPTS else 1
+        if i < len(seg):
+            yield env, seg[i], seg[i + 1:]
+
+
+def adds_everything(args: list) -> bool:
+    return any(a in ("--all", ".", "./") or re.match(r"^-[a-zA-Z]*A", a) for a in args)
 
 
 def is_force(args: list) -> bool:
@@ -105,12 +136,8 @@ def check_bash(cmd: str) -> int:
     if not re.search(r"\bgit\b", cmd):
         return 0
     pushes, commits = [], False
-    for seg in segments(cmd):
-        g = git_sub(seg)
-        if not g:
-            continue
-        env, sub, args = g
-        if sub == "add" and any(a in ("-A", "--all", ".") for a in args):
+    for env, sub, args in git_calls(cmd):
+        if sub == "add" and adds_everything(args):
             return block("stage explicit paths, never `git add -A` / `git add .` (SECURITY.md).")
         if sub == "push":
             if is_force(args) and "ALLOW_FORCE_PUSH=1" not in env:
