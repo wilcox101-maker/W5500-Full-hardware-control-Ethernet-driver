@@ -10,7 +10,7 @@ jobs:
     name: Host unit tests (ASan + UBSan)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build and run
         run: make -C test/host
 
@@ -34,7 +34,7 @@ jobs:
           - { target: esp32c5, config: default }
           - { target: esp32c5, config: hybrid }
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: idf.py build
         shell: bash
         working-directory: examples/demo
