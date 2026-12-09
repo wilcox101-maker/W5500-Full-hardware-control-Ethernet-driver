@@ -1,0 +1,22 @@
+# ESP-IDF build output
+build/
+**/build/
+sdkconfig
+sdkconfig.old
+**/sdkconfig
+**/sdkconfig.old
+!**/sdkconfig.defaults
+!**/sdkconfig.ci.*
+managed_components/
+**/managed_components/
+dependencies.lock
+**/dependencies.lock
+
+# host tests
+test/host/test_proto
+
+# editors / OS
+.vscode/
+.idea/
+*.swp
+.DS_Store
