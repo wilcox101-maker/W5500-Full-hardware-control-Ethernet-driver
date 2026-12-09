@@ -1,0 +1,64 @@
+#!/usr/bin/env python3
+"""Tests for tools/hooks/*.py. Run: python3 tools/test_hooks.py (CI runs it too).
+
+Exit 0 if every case behaves as expected. Python 3.9+, standard library only.
+"""
+import json
+import pathlib
+import subprocess
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PRE = ROOT / "tools" / "hooks" / "pre_tool.py"
+
+
+def run(script, payload):
+    data = payload if isinstance(payload, str) else json.dumps(payload)
+    return subprocess.run([sys.executable, str(script)], input=data, capture_output=True,
+                          text=True, cwd=ROOT).returncode
+
+
+def bash(cmd):
+    return {"tool_name": "Bash", "tool_input": {"command": cmd}}
+
+
+def write(path):
+    return {"tool_name": "Write", "tool_input": {"file_path": str(path)}}
+
+
+CASES = [
+    ("git add -A blocked", bash("git add -A"), 2),
+    ("git add . blocked", bash("git add ."), 2),
+    ("git add explicit allowed", bash("git add src/w5500.c"), 0),
+    ("force-push blocked", bash("git push --force origin main"), 2),
+    ("force-with-lease blocked", bash("git push --force-with-lease"), 2),
+    ("+refspec push blocked", bash("git push origin +a:main"), 2),
+    ("force-push with Dale's yes allowed", bash("ALLOW_FORCE_PUSH=1 git push --force origin x"), 0),
+    ("normal push allowed when check passes", bash("git -c push.negotiate=true push"), 0),
+    ("push of a topic branch allowed", bash("git -c push.negotiate=true push -u origin claude/x"), 0),
+    ("non-git command allowed", bash("ls -la"), 0),
+    ("people/ write blocked", write(ROOT / "docs" / "people" / "x.md"), 2),
+    ("private/ write blocked", write(ROOT / "private" / "x.md"), 2),
+    ("driver source edit allowed", write(ROOT / "src" / "w5500.c"), 0),
+    ("secrets.h write blocked", write(ROOT / "include" / "secrets.h"), 2),
+    (".env write blocked", write(ROOT / ".env"), 2),
+    ("ssh key write blocked", write(ROOT / "id_ed25519"), 2),
+    ("header edit allowed", {"tool_name": "Edit", "tool_input": {"file_path": str(ROOT / "include" / "w5500.h")}}, 0),
+    ("write outside repo ignored", write("/tmp/.env"), 0),
+    ("malformed input ignored", "not json", 0),
+]
+
+
+def main() -> int:
+    failed = 0
+    for name, payload, want in CASES:
+        got = run(PRE, payload)
+        ok = got == want
+        failed += not ok
+        print(f"{'ok  ' if ok else 'FAIL'} {name} (want {want}, got {got})")
+    print(f"{len(CASES) - failed}/{len(CASES)} passed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
