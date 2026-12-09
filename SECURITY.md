@@ -9,7 +9,7 @@ so protection here is enforced in three layers instead:
    `people/` / `private/` folders, and direct pushes to `main` that change rules, tools or CI.
 2. **`tools/check.py`**, run by the hook and by CI on every push and PR: no tokens, keys or
    passwords in tracked files, no secret-bearing files, no committed build outputs or firmware images.
-3. **`.gitignore`** keeps `secrets.h`, `.env`, keys and build outputs out of git (to be extended once PR #1 lands).
+3. **`.gitignore`** keeps `secrets.h`, `.env`, keys and build outputs out of git.
 
 Wi-Fi or network credentials for testing go in an untracked `secrets.h` (ignored), never in source.
 
