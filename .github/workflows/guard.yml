@@ -5,7 +5,7 @@ on:
   pull_request:
 concurrency:
   group: guard-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 permissions:
   contents: read
 jobs:
