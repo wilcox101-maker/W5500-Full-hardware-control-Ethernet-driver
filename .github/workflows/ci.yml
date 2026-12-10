@@ -1,9 +1,19 @@
 name: CI
 
+# Actions minutes (private repo, Free plan): PRs and main run a smoke matrix; the full
+# 16-config matrix runs only on a v* tag or by hand (Actions > CI > Run workflow).
 on:
   push:
+    branches: [main]
+    tags: ['v*']
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   pull_request:
+    paths-ignore: ['**.md', 'docs/**', 'LICENSE']
   workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   host-tests:
@@ -14,13 +24,43 @@ jobs:
       - name: Build and run
         run: make -C test/host
 
-  build:
+  build-smoke:
     name: Build IDF ${{ matrix.idf }} / ${{ matrix.example }} / ${{ matrix.target }} / ${{ matrix.config }}
+    if: github.event_name != 'workflow_dispatch' && !startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
-    container:
+    container: &idf-container
       image: espressif/idf:release-v${{ matrix.idf }}   # release branch images (locally verified on v5.5 and v6.1.1)
       env:
         IDF_GIT_SAFE_DIR: '*'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # One build per IDF line, target family and example (full set: build job below)
+          - { idf: '5.5', example: demo,       target: esp32c5, config: hybrid }
+          - { idf: '5.5', example: demo,       target: esp32s3, config: polling_static }
+          - { idf: '5.5', example: buoy_netif, target: esp32c5, config: poll_nowifi }
+          - { idf: '6.1', example: demo,       target: esp32s3, config: hybrid }
+    steps: &idf-build-steps
+      - uses: actions/checkout@v7
+      - name: idf.py build
+        shell: bash
+        working-directory: examples/${{ matrix.example }}
+        run: |
+          . $IDF_PATH/export.sh
+          idf.py -D IDF_TARGET=${{ matrix.target }} \
+                 -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.${{ matrix.config }}" \
+                 build 2>&1 | tee build.log
+          # fail on any compiler warning from this repo's code
+          if grep -E "warning:" build.log | grep -E "components/w5500_native|examples/[a-z_]+/main"; then
+            echo "::error::compiler warnings in repository code"; exit 1
+          fi
+
+  build:
+    name: Build IDF ${{ matrix.idf }} / ${{ matrix.example }} / ${{ matrix.target }} / ${{ matrix.config }}
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    container: *idf-container
     strategy:
       fail-fast: false
       matrix:
@@ -43,17 +83,4 @@ jobs:
           - { idf: '6.1', example: demo,       target: esp32c5, config: default }
           - { idf: '6.1', example: demo,       target: esp32c5, config: hybrid }
           - { idf: '6.1', example: buoy_netif, target: esp32c5, config: default }
-    steps:
-      - uses: actions/checkout@v7
-      - name: idf.py build
-        shell: bash
-        working-directory: examples/${{ matrix.example }}
-        run: |
-          . $IDF_PATH/export.sh
-          idf.py -D IDF_TARGET=${{ matrix.target }} \
-                 -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.${{ matrix.config }}" \
-                 build 2>&1 | tee build.log
-          # fail on any compiler warning from this repo's code
-          if grep -E "warning:" build.log | grep -E "components/w5500_native|examples/[a-z_]+/main"; then
-            echo "::error::compiler warnings in repository code"; exit 1
-          fi
+    steps: *idf-build-steps
