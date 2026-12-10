@@ -12,4 +12,4 @@ tags:
   - toe
   - tcp
 dependencies:
-  idf: ">=6.0"
+  idf: ">=5.5"

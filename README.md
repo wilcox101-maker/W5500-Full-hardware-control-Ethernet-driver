@@ -6,7 +6,7 @@ An ESP-IDF driver for the **WIZnet W5500** that uses the chip as designed. Its *
 
 An optional **hybrid mode** runs ESP-IDF's lwIP stack on socket 0 at the same time, so `esp_http_client`, `esp-mqtt`, `esp-tls` and BSD sockets work too, while sockets 1–7 stay on the hardware stack.
 
-> **Status:** builds cleanly on ESP-IDF v6.1.1 for ESP32, ESP32-S3, ESP32-C3, ESP32-C5 and ESP32-C6. The protocol code passes 149 host unit tests under AddressSanitizer and UBSan. **Not yet tested on hardware.** See [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md).
+> **Status:** builds cleanly on ESP-IDF v5.5 (ESP32-C5, ESP32-S3) and v6.1.1 (ESP32, ESP32-S3, ESP32-C3, ESP32-C5, ESP32-C6). The protocol code passes 149 host unit tests under AddressSanitizer and UBSan. **Not yet tested on hardware.** See [docs/VERIFICATION.md](docs/VERIFICATION.md) and [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md).
 
 ## Features
 
@@ -39,7 +39,7 @@ docs/                        API, architecture, verification, hardware test plan
 
 ## Requirements
 
-- **ESP-IDF v6.0 or later.** The TLS code uses the mbedTLS 4 / PSA API that v6 ships, and hybrid mode uses the v6 `esp_eth` interface. Developed against v6.1.1.
+- **ESP-IDF v5.5 or later.** v5.5 is the primary target (the Poseidon baseline); v6.x is supported too. The TLS code picks its RNG by mbedTLS version: an explicit CTR-DRBG on mbedTLS 3 (IDF 5.5), PSA on mbedTLS 4 (IDF 6). The `esp_eth` MAC/PHY interface the netif glue implements is the same on both.
 - A W5500 module on any general-purpose SPI host. Mini/Lite modules are 3.3 V only. Budget about 132 mA for the module.
 
 ## Quick start

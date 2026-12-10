@@ -1,6 +1,7 @@
 /*
- * W5500 native driver - TLS client: mbedTLS 4 (ESP-IDF v6) with a BIO on a hardware TCP socket.
- * mbedTLS 4 takes randomness from PSA (initialised by ESP-IDF at startup), so no RNG setup here.
+ * W5500 native driver - TLS client with a BIO on a hardware TCP socket.
+ * mbedTLS 4 (ESP-IDF v6) takes randomness from PSA (initialised by ESP-IDF at startup).
+ * mbedTLS 3 (ESP-IDF v5.5) needs an explicit RNG: a CTR-DRBG seeded from the entropy source.
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>
@@ -12,6 +13,12 @@
 #include "mbedtls/x509_crt.h"
 #include "mbedtls/error.h"
 #include "mbedtls/net_sockets.h"     /* MBEDTLS_ERR_NET_* codes only */
+#include "mbedtls/version.h"
+#if MBEDTLS_VERSION_MAJOR < 4
+#define W5500_TLS_OWN_RNG 1
+#include "mbedtls/entropy.h"
+#include "mbedtls/ctr_drbg.h"
+#endif
 #if CONFIG_MBEDTLS_CERTIFICATE_BUNDLE
 #include "esp_crt_bundle.h"
 #endif
@@ -29,6 +36,10 @@ struct w5500_tls_s {
     mbedtls_ssl_config conf;
     mbedtls_x509_crt ca;
     bool ca_loaded;
+#if W5500_TLS_OWN_RNG
+    mbedtls_entropy_context entropy;
+    mbedtls_ctr_drbg_context drbg;
+#endif
 };
 
 /* ---------- BIO ---------- */
@@ -79,6 +90,10 @@ static void tls_free(struct w5500_tls_s *t)
     if (t->ca_loaded) {
         mbedtls_x509_crt_free(&t->ca);
     }
+#if W5500_TLS_OWN_RNG
+    mbedtls_ctr_drbg_free(&t->drbg);
+    mbedtls_entropy_free(&t->entropy);
+#endif
     free(t);
 }
 
@@ -106,14 +121,31 @@ esp_err_t w5500_tls_connect(w5500_handle_t h, const char *host, uint16_t port, c
     t->io_timeout_ms = tmo;
     mbedtls_ssl_init(&t->ssl);
     mbedtls_ssl_config_init(&t->conf);
+#if W5500_TLS_OWN_RNG
+    mbedtls_entropy_init(&t->entropy);
+    mbedtls_ctr_drbg_init(&t->drbg);
+#endif
 
     esp_err_t ret = ESP_FAIL;
-    int rc = mbedtls_ssl_config_defaults(&t->conf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
-                                         MBEDTLS_SSL_PRESET_DEFAULT);
+    int rc;
+#if W5500_TLS_OWN_RNG
+    static const char pers[] = "w5500_tls";
+    rc = mbedtls_ctr_drbg_seed(&t->drbg, mbedtls_entropy_func, &t->entropy, (const unsigned char *)pers,
+                               sizeof(pers) - 1);
+    if (rc != 0) {
+        log_mbedtls("ctr_drbg_seed", rc);
+        goto fail;
+    }
+#endif
+    rc = mbedtls_ssl_config_defaults(&t->conf, MBEDTLS_SSL_IS_CLIENT, MBEDTLS_SSL_TRANSPORT_STREAM,
+                                     MBEDTLS_SSL_PRESET_DEFAULT);
     if (rc != 0) {
         log_mbedtls("config_defaults", rc);
         goto fail;
     }
+#if W5500_TLS_OWN_RNG
+    mbedtls_ssl_conf_rng(&t->conf, mbedtls_ctr_drbg_random, &t->drbg);
+#endif
     if (cfg->skip_verify) {
         ESP_LOGW(TAG, "certificate verification DISABLED for %s", host);
         mbedtls_ssl_conf_authmode(&t->conf, MBEDTLS_SSL_VERIFY_NONE);

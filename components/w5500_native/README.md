@@ -8,7 +8,7 @@ An ESP-IDF component for the WIZnet W5500 that uses the chip's hardwired TCP/IP 
 - A TLS client built on mbedTLS 4
 - Optional hybrid mode that runs lwIP on socket 0, so `esp_http_client`, `esp-mqtt` and BSD sockets also work
 
-Requires ESP-IDF v6.0 or later.
+Requires ESP-IDF v5.5 or later (v5.5 primary, v6.x supported).
 
 ```c
 #include "w5500.h"
@@ -19,4 +19,4 @@ Requires ESP-IDF v6.0 or later.
 Full documentation, the example project, tests and the verification record are in the repository:
 https://github.com/wilcox101-maker/W5500-Full-hardware-control-Ethernet-driver
 
-Status: builds cleanly for ESP32, ESP32-S3, ESP32-C3 and ESP32-C6 on ESP-IDF v6.1.1; not yet tested on hardware.
+Status: builds cleanly on ESP-IDF v5.5 (ESP32-C5, ESP32-S3) and v6.1.1 (ESP32, ESP32-S3, ESP32-C3, ESP32-C5, ESP32-C6); not yet tested on hardware.

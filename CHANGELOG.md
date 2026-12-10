@@ -2,6 +2,9 @@
 
 ## Unreleased
 - CI builds the example for ESP32-C5 (default and hybrid); example pin defaults for the C5 avoid its strapping pins.
+- **ESP-IDF v5.5 support** (the Poseidon baseline; v6.x stays supported). The minimum is now IDF 5.5. The TLS client seeds a CTR-DRBG and calls `mbedtls_ssl_conf_rng` on mbedTLS 3; mbedTLS 4 keeps using PSA. No other code changed: the `esp_eth` MAC/PHY vtable is the same on both.
+- `examples/buoy_netif`: lwIP netif only, Node:Buoy bench pins (C5: SCLK 6, MOSI 5, MISO 4, CS 10, INT 9, no RST) at 8 MHz, DHCP with a 12 s static fallback, SNTP, an HTTP status page on port 80, and Wi-Fi running alongside.
+- CI: the build matrix now covers IDF 5.5 (C5, S3, and both Buoy configs) and IDF 6.1.
 
 ## 3.0.0 (2026-12-09)
 

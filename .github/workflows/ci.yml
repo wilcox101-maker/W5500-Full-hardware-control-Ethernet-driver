@@ -15,35 +15,45 @@ jobs:
         run: make -C test/host
 
   build:
-    name: Build ${{ matrix.target }} / ${{ matrix.config }}
+    name: Build IDF ${{ matrix.idf }} / ${{ matrix.example }} / ${{ matrix.target }} / ${{ matrix.config }}
     runs-on: ubuntu-latest
     container:
-      image: espressif/idf:release-v6.1      # ESP-IDF release/v6.1 branch (locally verified on v6.1.1)
+      image: espressif/idf:release-v${{ matrix.idf }}   # release branch images (locally verified on v5.5 and v6.1.1)
       env:
         IDF_GIT_SAFE_DIR: '*'
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { target: esp32s3, config: default }
-          - { target: esp32s3, config: hybrid }
-          - { target: esp32s3, config: polling_static }
-          - { target: esp32,   config: default }
-          - { target: esp32c3, config: default }
-          - { target: esp32c6, config: hybrid }
-          - { target: esp32c5, config: default }
-          - { target: esp32c5, config: hybrid }
+          # ESP-IDF 5.5: the Poseidon baseline (primary)
+          - { idf: '5.5', example: demo,       target: esp32c5, config: default }
+          - { idf: '5.5', example: demo,       target: esp32c5, config: hybrid }
+          - { idf: '5.5', example: demo,       target: esp32s3, config: default }
+          - { idf: '5.5', example: demo,       target: esp32s3, config: hybrid }
+          - { idf: '5.5', example: demo,       target: esp32s3, config: polling_static }
+          - { idf: '5.5', example: buoy_netif, target: esp32c5, config: default }
+          - { idf: '5.5', example: buoy_netif, target: esp32c5, config: poll_nowifi }
+          # ESP-IDF 6.1 (optional, version-guarded)
+          - { idf: '6.1', example: demo,       target: esp32s3, config: default }
+          - { idf: '6.1', example: demo,       target: esp32s3, config: hybrid }
+          - { idf: '6.1', example: demo,       target: esp32s3, config: polling_static }
+          - { idf: '6.1', example: demo,       target: esp32,   config: default }
+          - { idf: '6.1', example: demo,       target: esp32c3, config: default }
+          - { idf: '6.1', example: demo,       target: esp32c6, config: hybrid }
+          - { idf: '6.1', example: demo,       target: esp32c5, config: default }
+          - { idf: '6.1', example: demo,       target: esp32c5, config: hybrid }
+          - { idf: '6.1', example: buoy_netif, target: esp32c5, config: default }
     steps:
       - uses: actions/checkout@v7
       - name: idf.py build
         shell: bash
-        working-directory: examples/demo
+        working-directory: examples/${{ matrix.example }}
         run: |
           . $IDF_PATH/export.sh
           idf.py -D IDF_TARGET=${{ matrix.target }} \
                  -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.${{ matrix.config }}" \
                  build 2>&1 | tee build.log
           # fail on any compiler warning from this repo's code
-          if grep -E "warning:" build.log | grep -E "components/w5500_native|examples/demo/main"; then
+          if grep -E "warning:" build.log | grep -E "components/w5500_native|examples/[a-z_]+/main"; then
             echo "::error::compiler warnings in repository code"; exit 1
           fi
