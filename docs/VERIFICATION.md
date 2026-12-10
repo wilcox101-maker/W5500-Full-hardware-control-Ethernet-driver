@@ -13,8 +13,8 @@ What has been checked, how, and what hasn't. Last updated for v3.0.0 (December 2
 | UDP / IPRAW / MACRAW packet-info header layouts | ioLibrary `recvfrom()` |
 | DHCP conflict check (ARP probe via UDP send while SIPR = 0.0.0.0) | ioLibrary `Internet/DHCP/dhcp.c` `check_DHCP_leasedIP()` |
 | Reset timing, TX-done polling, CLOSE vs SEND, Sn_SR offset | espressif/esp-eth-drivers W5500 / wiznet_common history |
-| `esp_eth` MAC/PHY interface, netif glue, buffer ownership | ESP-IDF v6.1.1 `components/esp_eth` |
-| mbedTLS API (no `ssl_conf_rng` in v4, BIO, error codes) | the mbedTLS commit pinned by ESP-IDF v6.1.1 |
+| `esp_eth` MAC/PHY interface, netif glue, buffer ownership | ESP-IDF v6.1.1 and release/v5.5 `components/esp_eth` (identical MAC/PHY vtables) |
+| mbedTLS API (no `ssl_conf_rng` in v4; CTR-DRBG + `ssl_conf_rng` in v3; BIO, error codes) | the mbedTLS commits pinned by ESP-IDF v6.1.1 (4.x) and release/v5.5 (3.6) |
 
 There is no published W5500 errata sheet. ioLibrary's "erratum 1" workaround in `close()` is W5300-only.
 
@@ -23,7 +23,7 @@ There is no published W5500 errata sheet. ioLibrary's "erratum 1" workaround in 
 | Check | Result |
 |---|---|
 | Host unit tests, `make -C test/host` (ASan + UBSan, `-Werror`) | 149 checks, 0 failures |
-| `idf.py build`, ESP-IDF v6.1.1, component compiled with `-Wall -Wextra -Wshadow` | see the matrix below |
+| `idf.py build`, ESP-IDF v5.5 and v6.1.1, component compiled with `-Wall -Wextra -Wshadow` | see the matrices below |
 
 | Target | Config | Result | App image | Partition free |
 |---|---|---|---|---|
@@ -35,6 +35,20 @@ There is no published W5500 errata sheet. ioLibrary's "erratum 1" workaround in 
 | esp32c6 | hybrid | 0 errors, 0 warnings | 0xBED90 | 25% |
 | esp32c5 | default | 0 errors, 0 warnings | 0x85A00 | 48% |
 | esp32c5 | hybrid | 0 errors, 0 warnings | 0xBDE30 | 26% |
+
+ESP-IDF release/v5.5 (a45de8cc, 2026-12-09), the Poseidon baseline:
+
+| Example | Target | Config | Result | App image | Partition free |
+|---|---|---|---|---|---|
+| demo | esp32c5 | default | 0 errors, 0 warnings | 0x86910 | 47% |
+| demo | esp32c5 | hybrid | 0 errors, 0 warnings | 0xC1100 | 25% |
+| demo | esp32s3 | default | 0 errors, 0 warnings | 0x80390 | 50% |
+| demo | esp32s3 | hybrid | 0 errors, 0 warnings | 0xB3690 | 30% |
+| demo | esp32s3 | polling, static IP, TX overlap, no spin | 0 errors, 0 warnings | 0x7F500 | 50% |
+| buoy_netif | esp32c5 | default (Buoy bench pins, Wi-Fi on) | 0 errors, 0 warnings | 0x1051B0 | 30% of 1.5 MB |
+| buoy_netif | esp32c5 | poll_nowifi (INT -1, no Wi-Fi, no fallback) | 0 errors, 0 warnings | 0x800A0 | 66% of 1.5 MB |
+
+`buoy_netif` on v6.1.1 (esp32c5): default 0x1077F0 (30%), poll_nowifi 0x75B60 (69%), 0 warnings.
 
 ## Defects found and fixed in the review sweep
 
@@ -62,4 +76,5 @@ There is no published W5500 errata sheet. ioLibrary's "erratum 1" workaround in 
 - The DHCP ARP-probe conflict check on a real network (the method comes from WIZnet's DHCP).
 - TX overlap mode (`CONFIG_W5500_NATIVE_TCP_TX_OVERLAP`).
 - Throughput and latency figures.
-- The CI workflow hasn't run on GitHub yet. It uses the `espressif/idf:release-v6.1` image (the v6.1 release branch); the local matrix above used the v6.1.1 tag. The build commands are the same.
+- TLS on IDF 5.5 (the CTR-DRBG path) builds but has not completed a handshake on hardware.
+- CI builds on the `espressif/idf:release-v5.5` and `release-v6.1` images (release branches); the local matrices used release/v5.5 and the v6.1.1 tag.

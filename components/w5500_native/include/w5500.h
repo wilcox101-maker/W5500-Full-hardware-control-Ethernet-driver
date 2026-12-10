@@ -5,7 +5,7 @@
  * memory and internal 10/100 PHY. Optionally, socket 0 can also carry an lwIP/esp_netif
  * interface in MACRAW mode (see w5500_netif.h) while sockets 1-7 stay on the hardware stack.
  *
- * Target: ESP-IDF v6.x (TLS uses the mbedTLS 4 / PSA API that ESP-IDF v6 ships).
+ * Target: ESP-IDF v5.5 and v6.x (TLS works with mbedTLS 3 on v5.5 and mbedTLS 4 / PSA on v6).
  * SPDX-License-Identifier: Apache-2.0
  */
 #pragma once

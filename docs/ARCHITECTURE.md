@@ -66,7 +66,7 @@ Blocking API calls never depend on the event task alone. They wait on event bits
 
 ## TLS
 
-mbedTLS 4 (as shipped with ESP-IDF v6) with a BIO on a hardware TCP socket. mbedTLS 4 takes randomness from PSA, which ESP-IDF initialises at startup, so no RNG setup is needed. Verification uses the ESP x509 certificate bundle or a caller-supplied CA.
+mbedTLS with a BIO on a hardware TCP socket. On mbedTLS 4 (ESP-IDF v6) randomness comes from PSA, which ESP-IDF initialises at startup. On mbedTLS 3 (ESP-IDF v5.5) the client seeds its own CTR-DRBG from the entropy source and passes it to `mbedtls_ssl_conf_rng`; the switch is `MBEDTLS_VERSION_MAJOR`. Verification uses the ESP x509 certificate bundle or a caller-supplied CA.
 
 ## Hybrid mode
 

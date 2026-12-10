@@ -1,6 +1,6 @@
 /*
  * W5500 native driver - hybrid mode: esp_eth MAC/PHY objects backed by socket 0 (MACRAW) of the
- * native driver, attached to esp_netif/lwIP. Verified against the ESP-IDF v6.1.1 esp_eth API.
+ * native driver, attached to esp_netif/lwIP. Checked against the esp_eth API of ESP-IDF v5.5 and v6.1.1 (same MAC/PHY vtable).
  * SPDX-License-Identifier: Apache-2.0
  */
 #include <string.h>

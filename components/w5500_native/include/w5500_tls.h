@@ -1,6 +1,6 @@
 /*
- * WIZnet W5500 native driver - TLS client over a hardware TCP socket (mbedTLS 4 / PSA, as
- * shipped with ESP-IDF v6). The W5500 has no crypto: the ESP32 runs TLS, the W5500 carries the
+ * WIZnet W5500 native driver - TLS client over a hardware TCP socket (mbedTLS 3 on ESP-IDF
+ * v5.5, mbedTLS 4 / PSA on v6). The W5500 has no crypto: the ESP32 runs TLS, the W5500 carries the
  * TCP stream.
  *
  * Certificate validity checks need the real time: run w5500_sntp_sync() (or set the clock
