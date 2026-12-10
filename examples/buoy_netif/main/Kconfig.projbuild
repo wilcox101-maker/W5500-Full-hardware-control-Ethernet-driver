@@ -17,7 +17,7 @@ menu "W5500 Buoy netif example"
         default 9
     config BUOY_RST_GPIO
         int "RST GPIO (-1 = not wired, soft reset only)"
-        default -1
+        default 8
     config BUOY_SPI_CLOCK_MHZ
         int "SPI clock (MHz)"
         range 1 80

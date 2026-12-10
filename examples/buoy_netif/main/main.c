@@ -2,7 +2,7 @@
  * W5500 native driver - Node:Buoy style example (ESP-IDF v5.5 and v6.x).
  *
  * lwIP esp_netif on the W5500's socket 0 (MACRAW), as a drop-in for the esp_eth W5500 netif:
- *   - bench pins for the ESP32-C5 + USR-ES1 module, 8 MHz SPI, no reset line (soft reset)
+ *   - bench pins for the ESP32-C5 + blue 2x5-header W5500 module, 8 MHz SPI, RST on GPIO 8
  *   - DHCP, falling back to a static address after CONFIG_BUOY_DHCP_TIMEOUT_S
  *   - SNTP (UDP 123) through esp_netif_sntp
  *   - HTTP server on TCP 80 (status page)

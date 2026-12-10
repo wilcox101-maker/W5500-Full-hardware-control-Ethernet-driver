@@ -69,3 +69,25 @@ Build and run section 1 on an ESP32 (SCLK/MOSI/MISO/CS 14/13/19/15) and an ESP32
 ESP32-C5 (Node:Buoy) defaults are SCLK 6, MOSI 8, MISO 9, CS 10, INT 4, RST 5. The C5's SPI2 IO_MUX data pins
 (GPIO2 = MTMS, GPIO7) are strapping pins, so MOSI/MISO go through the GPIO matrix instead; 20 MHz is well within
 that path. Avoid GPIO2, 3, 7 and 25-28 (strapping), 13-14 (USB-JTAG) and 16-22 (flash/PSRAM).
+
+## 8. Node:Buoy bench (ESP32-C5 + blue W5500 module)
+
+Module: the common blue W5500 board with a 2x5 header (GND/INT/RST/GND/5V | SCLK/CS/MOSI/MISO/3V3), onboard 3.3 V
+regulator, 25 MHz crystal. Feed it from **5V or 3V3, never both** (5V keeps its ~130 mA off the C5's 3.3 V rail).
+Connect both GNDs. Firmware: `examples/buoy_netif` (IDF 5.5).
+
+| Module | C5 GPIO |
+|---|---|
+| SCLK / MOSI / MISO / CS | 6 / 5 / 4 / 10 |
+| INT / RST | 9 / 8 |
+
+| # | Step | Pass |
+|---|---|---|
+| 8.1 | Boot log | `VERSIONR 0x04`, `SPI 8 MHz` |
+| 8.2 | Hardware reset (RST 8), then repeat with `CONFIG_BUOY_RST_GPIO=-1` | Both come up |
+| 8.3 | Link | `link up`, PHY 100M FD on a switch |
+| 8.4 | DHCP | `IP ... (DHCP)` within 12 s |
+| 8.5 | Unplug the router, reboot | Static fallback `192.168.137.50` after 12 s |
+| 8.6 | Browse to `http://<ip>/` | Status page with link, chip version and SNTP time |
+| 8.7 | Wi-Fi alongside, 30 min | No resets or watchdog hits, page still answers |
+| 8.8 | SPI clock 20 then 33 MHz | Record the highest stable clock on dupont leads |
