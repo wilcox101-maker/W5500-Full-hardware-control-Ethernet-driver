@@ -2,7 +2,8 @@
 
 ESP-IDF driver for the WIZnet W5500 (`components/w5500_native`). Owner: the owner (`wilcox101-maker`).
 Overseer: **Claudius Maximus** (repo `wilcox101-maker/Claudius-Maximus`). Working role here: **DRIVER**
-(ESP32 Driver Engineer). Consumer: Poseidon Node:Buoy (PSPE owns that integration).
+(ESP32 Driver Engineer). Consumer: Poseidon Node:Buoy (PSPE owns that integration). Rules shared by every project (order of work,
+evidence, letters, git, sessions, lessons learned): Claudius-Maximus `docs/agent-rules.md`; these rules win.
 
 ## Hard rules
 1. **No secrets, ever.** No tokens, keys, passwords or Wi-Fi credentials in source; use an untracked
@@ -17,9 +18,7 @@ Overseer: **Claudius Maximus** (repo `wilcox101-maker/Claudius-Maximus`). Workin
 
 ## Workflow
 - One topic per branch, small PRs with evidence (build output, host tests, bench result). Never push to `main`.
-- Stage explicit paths, never `git add -A`. Run `python3 tools/check.py` before every push.
+- Run `python3 tools/check.py` before every push; git rules in agent-rules §6.
 - Claudius merges after green CI and review.
-- Coordinate by letter in Claudius-Maximus `letters/<date>/`, not through the owner.
 - Code is complete and runnable; state the ESP-IDF versions it builds on and flag version breakage.
 - Nothing is "verified" until it has run on hardware; record bench results in `docs/VERIFICATION.md`.
-- Reports lead with the result, 5 lines max.
