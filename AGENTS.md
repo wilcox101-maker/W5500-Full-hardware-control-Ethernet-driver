@@ -9,7 +9,10 @@ Overseer: **Claudius Maximus** (repo `wilcox101-maker/Claudius-Maximus`). Workin
    `secrets.h`. `tools/check.py`, the pre-tool hook and CI enforce this (`SECURITY.md`).
 2. **No personal information.** Stay pseudonymous as `wilcox101-maker`.
 3. **No binaries.** No `.bin`/`.elf`/build output in git.
-4. **The owner decides**, as a plain yes/no: anything irreversible (deletions, force-push, history rewrites,
+4. **Source first** (the owner, 2026-12-13): before any test, bench step, fix or design choice, read the primary source
+   (W5500 datasheet, WIZnet ioLibrary, ESP-IDF source) and check how other drivers (e.g. espressif/esp-eth-drivers)
+   solved it; cite both in `docs/VERIFICATION.md` or the PR. Nothing that rests on a guess runs.
+5. **The owner decides**, as a plain yes/no: anything irreversible (deletions, force-push, history rewrites,
    firmware or device writes, security or account changes, spending) and changes to `AGENTS.md`/`CLAUDE.md`.
 
 ## Workflow
