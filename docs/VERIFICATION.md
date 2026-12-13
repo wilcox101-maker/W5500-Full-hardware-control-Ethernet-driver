@@ -70,6 +70,9 @@ ESP-IDF release/v5.5 (a45de8cc, 2026-12-09), the Poseidon baseline:
 
 ## Not yet verified (needs hardware)
 
+A bench step for any item below first states its **source basis**: the datasheet, ioLibrary or ESP-IDF code it
+rests on, and how another driver handles it (AGENTS.md rule 4).
+
 - Everything at runtime. No W5500 has run this code yet.
 - Whether the W5500 delivers peer data after `w5500_tcp_shutdown()` (FIN_WAIT).
 - Hybrid mode: whether MACRAW on socket 0 receives lwIP's traffic while sockets 1–7 run on the hardware stack.
