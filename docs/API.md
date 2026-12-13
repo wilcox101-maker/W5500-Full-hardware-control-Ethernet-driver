@@ -34,15 +34,43 @@ Every call is thread-safe. Calls on the same socket are serialised; different so
 | `w5500_get_version` (`uint8_t`) | VERSIONR |
 | `w5500_get_unreachable` | Last ICMP-unreachable destination |
 | `w5500_ip_from_str` | Strict "a.b.c.d" parser |
+| `w5500_buf_preset(preset, tx, rx)` | Fill a layout with a preset (see "Socket buffer sizing") |
+| `w5500_set_buffers(h, tx, rx)` | Re-split the socket memory at runtime; every socket closed, or `ESP_ERR_INVALID_STATE` |
+| `w5500_get_buffers(h, tx, rx)` | Current layout |
 
 `w5500_config_t` fields:
 
 - **SPI:** host, pins, `clock_hz` (up to 80 MHz), `spi_mode` (0 or 3), `init_spi_bus`, `exclusive_bus`.
 - **Pins:** `int_gpio`, `rst_gpio` (-1 = not used).
 - **Event task:** `poll_period_ms`, `link_check_ms`, task stack and priority.
-- **Buffers:** `tx_buf_kb[8]`, `rx_buf_kb[8]`.
+- **Buffers:** `tx_buf_kb[8]`, `rx_buf_kb[8]` (see "Socket buffer sizing" below; `w5500_buf_preset` fills them).
 - **MAC:** `mac` (NULL = eFuse).
 - **Defaults:** start from `W5500_DEFAULT_CONFIG()`.
+
+### Socket buffer sizing
+
+The chip has 16 KB of TX and 16 KB of RX memory. Each socket gets 0, 1, 2, 4, 8 or 16 KB per direction, each
+direction totals at most 16 KB, and the reset layout is 2 KB x 8. The memory is assigned sequentially from socket 0
+to socket 7 (W5500 datasheet v1.1.0, 3.3 p.31 and 4.2 pp.52-53), so resizing one socket moves every later socket's
+window. That is why `w5500_set_buffers` needs every socket closed (the hybrid interface stopped, no DHCP/DNS/SNTP/ping
+in progress), as WIZnet's ioLibrary does by setting sizes only in `wizchip_init` after a software reset. The
+host never addresses buffer memory absolutely: each socket's TX/RX block is selected by its own BSB and the 16-bit
+pointer wraps at that socket's size, so no driver state depends on the window positions.
+
+| Preset | TX = RX (KB, sockets 0-7) | Use |
+|---|---|---|
+| `W5500_BUF_BALANCED` | 2/2/2/2/2/2/2/2 | Reset layout; many light connections (telemetry, MQTT) |
+| `W5500_BUF_SINGLE_STREAM` | 8/2/1/1/1/1/1/1 | One bulk transfer on socket 0 (HTTP download/upload) plus light sockets |
+| `W5500_BUF_NETIF_ONLY` | 16/0/0/0/0/0/0/0 | lwIP on socket 0 only (`examples/buoy_netif`) |
+| `W5500_BUF_HYBRID` | 4/2/2/2/2/2/1/1 | lwIP on socket 0 plus hardware sockets 1-7 |
+
+Every preset uses all 16 KB each way. TX and RX may differ: copy a preset and edit it (for example 8 KB TX / 2 KB RX
+for an uploader). Sizing rules of thumb:
+
+- **TCP:** at least 2 x MSS (MSS 1460 bytes, so 4 KB) to keep a full window in flight; 8 KB or more for bulk transfers.
+- **UDP:** a datagram must fit the TX buffer (`w5500_sendto` returns `ESP_ERR_INVALID_SIZE` otherwise).
+- **MACRAW / hybrid socket 0:** at least 2 KB each way, to hold one full Ethernet frame plus its 2-byte header.
+- **0 KB:** the socket is never picked by `W5500_SOCK_ANY`; use it to give memory to the others.
 
 ## w5500_socket.h: hardware sockets
 

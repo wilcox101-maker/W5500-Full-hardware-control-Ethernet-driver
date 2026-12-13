@@ -88,6 +88,15 @@ bool w5500_proto_ip_from_str(const char *str, uint8_t ip[4]);
 
 uint32_t w5500_proto_be32(const uint8_t *b);
 
+/* ---------- Socket buffer layout (W5500 datasheet v1.1.0, 3.3 p.31 and 4.2 pp.52-53) ---------- */
+/* Each socket gets 0, 1, 2, 4, 8 or 16 KB per direction; the 8 sizes in a direction total <= 16 KB.
+ * The chip assigns the memory sequentially from socket 0 to socket 7. */
+#define W5500_PROTO_SOCK_NUM     8
+#define W5500_PROTO_BUF_TOTAL_KB 16
+bool w5500_proto_buf_layout_ok(const uint8_t kb[W5500_PROTO_SOCK_NUM]);
+/* Fill tx/rx with a named preset (values of w5500_buf_preset_t); false for an unknown preset. */
+bool w5500_proto_buf_preset(int preset, uint8_t tx[W5500_PROTO_SOCK_NUM], uint8_t rx[W5500_PROTO_SOCK_NUM]);
+
 #ifdef __cplusplus
 }
 #endif

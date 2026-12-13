@@ -309,15 +309,7 @@ static esp_err_t chip_setup(w5500_dev_t *d)
 
 static bool buf_layout_ok(const uint8_t kb[W5500_SOCK_NUM])
 {
-    unsigned total = 0;
-    for (int s = 0; s < W5500_SOCK_NUM; s++) {
-        uint8_t v = kb[s];
-        if (v != 0 && v != 1 && v != 2 && v != 4 && v != 8 && v != 16) {
-            return false;
-        }
-        total += v;
-    }
-    return total <= W5500_BUF_TOTAL_KB;
+    return w5500_proto_buf_layout_ok(kb);
 }
 
 /* ------------------------------------------------------------------------- */
@@ -744,4 +736,74 @@ esp_err_t w5500_get_unreachable(w5500_handle_t h, w5500_unreach_t *out)
 esp_err_t w5500_ip_from_str(const char *str, uint8_t ip[4])
 {
     return w5500_proto_ip_from_str(str, ip) ? ESP_OK : ESP_ERR_INVALID_ARG;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Socket buffer layout                                                      */
+/* ------------------------------------------------------------------------- */
+
+_Static_assert(W5500_SOCK_NUM == W5500_PROTO_SOCK_NUM, "socket count");
+
+esp_err_t w5500_buf_preset(w5500_buf_preset_t preset, uint8_t tx_kb[W5500_SOCK_NUM], uint8_t rx_kb[W5500_SOCK_NUM])
+{
+    ESP_RETURN_ON_FALSE(w5500_proto_buf_preset((int)preset, tx_kb, rx_kb), ESP_ERR_INVALID_ARG, TAG,
+                        "unknown preset %d", (int)preset);
+    return ESP_OK;
+}
+
+esp_err_t w5500_get_buffers(w5500_handle_t h, uint8_t tx_kb[W5500_SOCK_NUM], uint8_t rx_kb[W5500_SOCK_NUM])
+{
+    ESP_RETURN_ON_FALSE(h && tx_kb && rx_kb, ESP_ERR_INVALID_ARG, TAG, "invalid args");
+    memcpy(tx_kb, h->cfg.tx_buf_kb, W5500_SOCK_NUM);
+    memcpy(rx_kb, h->cfg.rx_buf_kb, W5500_SOCK_NUM);
+    return ESP_OK;
+}
+
+/* Like WIZnet's ioLibrary (wizchip_init: sizes are set after a S/W reset, so with every socket closed),
+ * the layout is only changed with all sockets closed: the chip allocates sequentially from socket 0
+ * (datasheet 3.3, 4.2), so resizing one socket moves every later socket's window. */
+esp_err_t w5500_set_buffers(w5500_handle_t h, const uint8_t tx_kb[W5500_SOCK_NUM], const uint8_t rx_kb[W5500_SOCK_NUM])
+{
+    ESP_RETURN_ON_FALSE(h && tx_kb && rx_kb, ESP_ERR_INVALID_ARG, TAG, "invalid args");
+    ESP_RETURN_ON_FALSE(buf_layout_ok(tx_kb) && buf_layout_ok(rx_kb), ESP_ERR_INVALID_ARG, TAG,
+                        "buffer sizes must be 0/1/2/4/8/16 KB, total <= 16 KB per direction");
+    ESP_RETURN_ON_FALSE(!h->netif_ctx || (tx_kb[0] >= 2 && rx_kb[0] >= 2), ESP_ERR_INVALID_ARG, TAG,
+                        "hybrid interface needs >= 2 KB each way on socket 0");
+
+    esp_err_t ret = ESP_OK;
+    xSemaphoreTake(h->alloc_lock, portMAX_DELAY);    /* no socket can be opened meanwhile */
+    for (int s = 0; s < W5500_SOCK_NUM; s++) {
+        if (h->sock[s].in_use) {
+            ESP_LOGE(TAG, "set_buffers: socket %d is open", s);
+            ret = ESP_ERR_INVALID_STATE;
+            goto out;
+        }
+        uint8_t sr = 0xFF;
+        ret = w5500_rd8(h, W5500_BSB_SREG(s), W5500_Sn_SR, &sr);
+        if (ret != ESP_OK) {
+            goto out;
+        }
+        if (sr != W5500_SR_CLOSED) {                 /* chip disagrees with our bookkeeping: refuse */
+            ESP_LOGE(TAG, "set_buffers: socket %d Sn_SR=0x%02x, not CLOSED", s, sr);
+            ret = ESP_ERR_INVALID_STATE;
+            goto out;
+        }
+    }
+    for (int s = 0; s < W5500_SOCK_NUM; s++) {
+        ret = w5500_wr8(h, W5500_BSB_SREG(s), W5500_Sn_TXBUF_SIZE, tx_kb[s]);
+        if (ret == ESP_OK) {
+            ret = w5500_wr8(h, W5500_BSB_SREG(s), W5500_Sn_RXBUF_SIZE, rx_kb[s]);
+        }
+        if (ret != ESP_OK) {
+            goto out;
+        }
+    }
+    memcpy(h->cfg.tx_buf_kb, tx_kb, W5500_SOCK_NUM);
+    memcpy(h->cfg.rx_buf_kb, rx_kb, W5500_SOCK_NUM);
+    ESP_LOGI(TAG, "buffers TX %u/%u/%u/%u/%u/%u/%u/%u RX %u/%u/%u/%u/%u/%u/%u/%u KB", tx_kb[0], tx_kb[1], tx_kb[2],
+             tx_kb[3], tx_kb[4], tx_kb[5], tx_kb[6], tx_kb[7], rx_kb[0], rx_kb[1], rx_kb[2], rx_kb[3], rx_kb[4],
+             rx_kb[5], rx_kb[6], rx_kb[7]);
+out:
+    xSemaphoreGive(h->alloc_lock);
+    return ret;
 }

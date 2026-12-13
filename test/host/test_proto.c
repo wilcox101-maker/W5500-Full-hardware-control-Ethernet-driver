@@ -280,8 +280,64 @@ static void test_dns_parse(void)
     CHECK(w5500_proto_dns_parse(m, len, 8, ip, &ttl) == W5500_DNS_BAD_PACKET);
 }
 
+static unsigned sum8(const uint8_t *k)
+{
+    unsigned t = 0;
+    for (int i = 0; i < 8; i++) {
+        t += k[i];
+    }
+    return t;
+}
+
+static void test_buf_layout(void)
+{
+    /* W5500 datasheet v1.1.0, 4.2 pp.52-53: sizes 0/1/2/4/8/16 KB, total <= 16 KB per direction */
+    const uint8_t def[8] = {2, 2, 2, 2, 2, 2, 2, 2};
+    const uint8_t one16[8] = {16, 0, 0, 0, 0, 0, 0, 0};
+    const uint8_t last16[8] = {0, 0, 0, 0, 0, 0, 0, 16};
+    const uint8_t zero[8] = {0};
+    const uint8_t over[8] = {4, 2, 2, 2, 2, 2, 2, 2};        /* 18 KB */
+    const uint8_t bad3[8] = {3, 2, 2, 2, 2, 2, 2, 1};        /* 3 is not a valid size */
+    const uint8_t bad32[8] = {32, 0, 0, 0, 0, 0, 0, 0};
+    CHECK(w5500_proto_buf_layout_ok(def));
+    CHECK(w5500_proto_buf_layout_ok(one16));
+    CHECK(w5500_proto_buf_layout_ok(last16));
+    CHECK(w5500_proto_buf_layout_ok(zero));
+    CHECK(!w5500_proto_buf_layout_ok(over));
+    CHECK(!w5500_proto_buf_layout_ok(bad3));
+    CHECK(!w5500_proto_buf_layout_ok(bad32));
+    CHECK(!w5500_proto_buf_layout_ok(NULL));
+
+    /* Every preset is valid and uses the full 16 KB each way (no idle memory) */
+    const uint8_t want_single[8] = {8, 2, 1, 1, 1, 1, 1, 1};
+    const uint8_t want_hybrid[8] = {4, 2, 2, 2, 2, 2, 1, 1};
+    int n = 0;
+    for (int p = 0; p < 16; p++) {
+        uint8_t tx[8], rx[8];
+        if (!w5500_proto_buf_preset(p, tx, rx)) {
+            continue;
+        }
+        n++;
+        CHECK(w5500_proto_buf_layout_ok(tx) && w5500_proto_buf_layout_ok(rx));
+        CHECK(sum8(tx) == 16 && sum8(rx) == 16);
+        CHECK(tx[0] >= 2 && rx[0] >= 2);                     /* socket 0 can carry a full frame */
+        if (p == 1) {
+            CHECK(memcmp(tx, want_single, 8) == 0);
+        }
+        if (p == 3) {
+            CHECK(memcmp(tx, want_hybrid, 8) == 0);
+        }
+    }
+    CHECK(n == 4);
+    uint8_t tx[8], rx[8];
+    CHECK(!w5500_proto_buf_preset(-1, tx, rx));
+    CHECK(!w5500_proto_buf_preset(4, tx, rx));
+    CHECK(!w5500_proto_buf_preset(0, NULL, rx));
+}
+
 int main(void)
 {
+    test_buf_layout();
     test_ip_from_str();
     test_checksum();
     test_ntp();
