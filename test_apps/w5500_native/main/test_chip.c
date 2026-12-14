@@ -167,10 +167,14 @@ TEST_CASE("buffer layout: default 2 KB x 8 and an uneven split read back", "[soc
     memcpy(cfg.rx_buf_kb, rx, 8);
     h = open_dev(&cfg);
     check_layout(h, tx, rx);
+    /* Sn_TX_FSR is checked only on an open socket: the datasheet does not define it for a closed one */
+    int sn0 = -1;
     w5500_sock_info_t info;
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_open(h, 0, W5500_SOCK_UDP, 40700, NULL, &sn0));
     TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_get_info(h, 0, &info));
     TEST_ASSERT_EQUAL_UINT8(8, info.tx_kb);
-    TEST_ASSERT_EQUAL_UINT16(8 * 1024, info.tx_free);                /* closed socket: full buffer free */
+    TEST_ASSERT_EQUAL_UINT16(8 * 1024, info.tx_free);                /* open, nothing queued: all free */
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_close(h, sn0));
     TEST_ASSERT_EQUAL(ESP_OK, w5500_del(h));
 }
 
@@ -214,6 +218,50 @@ TEST_CASE("sockets: all 8 open as UDP, a 9th is refused, 0 KB sockets are skippe
     for (int i = 0; i < 4; i++) {
         w5500_sock_close(h, got[i]);
     }
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_del(h));
+}
+
+TEST_CASE("buffer layout: runtime re-split with sockets closed, refused while one is open", "[sock]")
+{
+    w5500_config_t cfg = test_w5500_config();
+    w5500_handle_t h = open_dev(&cfg);
+    uint8_t tx[8], rx[8], gtx[8], grx[8];
+
+    /* Re-split to the single-stream preset: registers and the driver's view both change (DS 4.2 pp.52-53) */
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_buf_preset(W5500_BUF_SINGLE_STREAM, tx, rx));
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_set_buffers(h, tx, rx));
+    check_layout(h, tx, rx);
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_get_buffers(h, gtx, grx));
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(tx, gtx, 8);
+    TEST_ASSERT_EQUAL_UINT8_ARRAY(rx, grx, 8);
+    w5500_sock_info_t info;
+    int s0 = -1;
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_open(h, 0, W5500_SOCK_UDP, 40602, NULL, &s0));
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_get_info(h, 0, &info));
+    TEST_ASSERT_EQUAL_UINT16(8 * 1024, info.tx_free);                /* open socket 0: the new 8 KB window */
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_close(h, s0));
+
+    /* An open socket blocks a re-split (allocation is sequential from socket 0, DS 3.3 p.31) */
+    int sn = -1;
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_open(h, W5500_SOCK_ANY, W5500_SOCK_UDP, 40600, NULL, &sn));
+    uint8_t btx[8], brx[8];
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_buf_preset(W5500_BUF_BALANCED, btx, brx));
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_STATE, w5500_set_buffers(h, btx, brx));
+    check_layout(h, tx, rx);                                         /* unchanged */
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_close(h, sn));
+
+    /* Invalid layout refused without touching the chip */
+    const uint8_t over[8] = {16, 1, 0, 0, 0, 0, 0, 0};
+    TEST_ASSERT_EQUAL(ESP_ERR_INVALID_ARG, w5500_set_buffers(h, over, over));
+    check_layout(h, tx, rx);
+
+    /* Back to the reset layout, and a socket still works afterwards */
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_set_buffers(h, btx, brx));
+    check_layout(h, btx, brx);
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_open(h, W5500_SOCK_ANY, W5500_SOCK_UDP, 40601, NULL, &sn));
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_get_info(h, sn, &info));
+    TEST_ASSERT_EQUAL_UINT16(2 * 1024, info.tx_free);
+    TEST_ASSERT_EQUAL(ESP_OK, w5500_sock_close(h, sn));
     TEST_ASSERT_EQUAL(ESP_OK, w5500_del(h));
 }
 
