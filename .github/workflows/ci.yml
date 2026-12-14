@@ -40,19 +40,20 @@ jobs:
           - { idf: '5.5', example: demo,       target: esp32c5, config: hybrid }
           - { idf: '5.5', example: demo,       target: esp32s3, config: polling_static }
           - { idf: '5.5', example: buoy_netif, target: esp32c5, config: poll_nowifi }
+          - { idf: '5.5', example: test_app,   target: esp32c5, config: default, dir: test_apps/w5500_native }
           - { idf: '6.1', example: demo,       target: esp32s3, config: hybrid }
     steps: &idf-build-steps
       - uses: actions/checkout@v7
       - name: idf.py build
         shell: bash
-        working-directory: examples/${{ matrix.example }}
+        working-directory: ${{ matrix.dir || format('examples/{0}', matrix.example) }}
         run: |
           . $IDF_PATH/export.sh
           idf.py -D IDF_TARGET=${{ matrix.target }} \
                  -D SDKCONFIG_DEFAULTS="sdkconfig.defaults;sdkconfig.ci.${{ matrix.config }}" \
                  build 2>&1 | tee build.log
           # fail on any compiler warning from this repo's code
-          if grep -E "warning:" build.log | grep -E "components/w5500_native|examples/[a-z_]+/main"; then
+          if grep -E "warning:" build.log | grep -E "components/w5500_native|(examples|test_apps)/[a-z_0-9]+/main"; then
             echo "::error::compiler warnings in repository code"; exit 1
           fi
 
@@ -73,6 +74,8 @@ jobs:
           - { idf: '5.5', example: demo,       target: esp32s3, config: polling_static }
           - { idf: '5.5', example: buoy_netif, target: esp32c5, config: default }
           - { idf: '5.5', example: buoy_netif, target: esp32c5, config: poll_nowifi }
+          - { idf: '5.5', example: test_app,   target: esp32c5, config: default,    dir: test_apps/w5500_native }
+          - { idf: '5.5', example: test_app,   target: esp32c5, config: poll_norst, dir: test_apps/w5500_native }
           # ESP-IDF 6.1 (optional, version-guarded)
           - { idf: '6.1', example: demo,       target: esp32s3, config: default }
           - { idf: '6.1', example: demo,       target: esp32s3, config: hybrid }
@@ -83,4 +86,6 @@ jobs:
           - { idf: '6.1', example: demo,       target: esp32c5, config: default }
           - { idf: '6.1', example: demo,       target: esp32c5, config: hybrid }
           - { idf: '6.1', example: buoy_netif, target: esp32c5, config: default }
+          - { idf: '6.1', example: test_app,   target: esp32c5, config: default,    dir: test_apps/w5500_native }
+          - { idf: '6.1', example: test_app,   target: esp32s3, config: poll_norst, dir: test_apps/w5500_native }
     steps: *idf-build-steps

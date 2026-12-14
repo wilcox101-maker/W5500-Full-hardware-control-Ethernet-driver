@@ -4,6 +4,9 @@
 - Socket buffer layout: `w5500_set_buffers` re-splits the 32 KB at runtime (every socket closed, as in WIZnet's
   `wizchip_init`), `w5500_get_buffers`, and presets (`W5500_BUF_BALANCED`, `SINGLE_STREAM` 8/2/1/1/1/1/1/1,
   `NETIF_ONLY`, `HYBRID`), each using the full 16 KB. Layout validation moved to the host-tested proto module.
+- `test_apps/w5500_native`: on-target Unity test app (IDF 5.5 and 6.x) for the blue 2x5 module on the C5 bench:
+  15 tests in `[chip]` `[spi]` `[sock]` `[phy]` (module only) and `[net]` (DHCP network), with a pytest-embedded
+  runner. Assertions cite the W5500 datasheet v1.1.0. Built in CI (smoke: IDF 5.5 C5).
 - CI builds the example for ESP32-C5 (default and hybrid); example pin defaults for the C5 avoid its strapping pins.
 - **ESP-IDF v5.5 support** (the Poseidon baseline; v6.x stays supported). The minimum is now IDF 5.5. The TLS client seeds a CTR-DRBG and calls `mbedtls_ssl_conf_rng` on mbedTLS 3; mbedTLS 4 keeps using PSA. No other code changed: the `esp_eth` MAC/PHY vtable is the same on both.
 - `examples/buoy_netif`: lwIP netif only, Node:Buoy bench pins (C5: SCLK 6, MOSI 5, MISO 4, CS 10, INT 9, no RST) at 8 MHz, DHCP with a 12 s static fallback, SNTP, an HTTP status page on port 80, and Wi-Fi running alongside.
