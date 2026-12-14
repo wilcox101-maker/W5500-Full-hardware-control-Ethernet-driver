@@ -109,6 +109,7 @@ CI runs the host tests and builds the example for ESP32, ESP32-S3, ESP32-C3, ESP
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): layers, the event task, locking, TX/RX paths, hybrid mode
 - [docs/VERIFICATION.md](docs/VERIFICATION.md): what has been verified, how, and what hasn't
 - [docs/HARDWARE_TEST_PLAN.md](docs/HARDWARE_TEST_PLAN.md): bring-up checklist
+- [test_apps/w5500_native](test_apps/w5500_native/README.md): on-target Unity tests (run these first on new hardware)
 - [docs/COMPARISON.md](docs/COMPARISON.md): how this compares with Espressif's `w5500` driver, WIZnet's `wsm_driver` and ioLibrary, and the roadmap
 - [CHANGELOG.md](CHANGELOG.md)
 

@@ -68,6 +68,21 @@ ESP-IDF release/v5.5 (a45de8cc, 2026-12-09), the Poseidon baseline:
 | 12 | Example: missing `mbedtls` requirement for `esp_crt_bundle.h` in hybrid mode | Build failure | Added to `REQUIRES` |
 | 13 | Component name `w5500` collided with Espressif's registry component | Ambiguous dependency resolution | Renamed to `w5500_native` |
 
+## On-target test app (desk-checked, not yet run)
+
+`test_apps/w5500_native` (15 Unity tests). Source basis, W5500 datasheet v1.1.0: VERSIONR fixed 0x04 (4.1, p.43);
+MR.RST cleared after S/W reset (4.1, p.32); RSTn low >= 500 us (TRC) and PLL lock <= 1 ms (TPL) (5.5.1, p.60);
+Sn_TX/RXBUF_SIZE values 0/1/2/4/8/16, reset 2, sum <= 16 KB, allocated sequentially from socket 0 (3.3 p.31,
+4.2 pp.52-53); PHYCFGR RST/OPMD/OPMDC/DPX/SPD/LNK (4.1, pp.42-43); SPI modes 0/3, 33.3 MHz guaranteed (5.5.4, p.61).
+Cross-check: esp-eth-drivers `w5500/src/esp_eth_phy_w5500.c` uses the same 500 us / 1 ms reset timing (this driver
+waits 10 ms after release); its test app uses the same Unity + pytest-embedded structure.
+
+| Build | Result |
+|---|---|
+| IDF release/v5.5, esp32c5, default (INT 9, RST 8) | 0 errors, 0 warnings, 0x48740 |
+| IDF release/v5.5, esp32c5, poll_norst (INT -1, RST -1) | 0 errors, 0 warnings, 0x48650 |
+| IDF v6.1.1, esp32c5 default / esp32s3 poll_norst | 0 errors, 0 warnings |
+
 ## Not yet verified (needs hardware)
 
 A bench step for any item below first states its **source basis**: the datasheet, ioLibrary or ESP-IDF code it

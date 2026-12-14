@@ -72,6 +72,9 @@ that path. Avoid GPIO2, 3, 7 and 25-28 (strapping), 13-14 (USB-JTAG) and 16-22 (
 
 ## 8. Node:Buoy bench (ESP32-C5 + blue W5500 module)
 
+Run `test_apps/w5500_native` first (its README): `[chip]`, `[spi]`, `[sock]` and `[phy]` with the module alone,
+then `[net]` with a cable. Steps 8.1-8.3 and 8.8 are covered there; 8.4-8.7 use `examples/buoy_netif`.
+
 Module: the common blue W5500 board with a 2x5 header (GND/INT/RST/GND/5V | SCLK/CS/MOSI/MISO/3V3), onboard 3.3 V
 regulator, 25 MHz crystal. Feed it from **5V or 3V3, never both** (5V keeps its ~130 mA off the C5's 3.3 V rail).
 Connect both GNDs. Firmware: `examples/buoy_netif` (IDF 5.5).
