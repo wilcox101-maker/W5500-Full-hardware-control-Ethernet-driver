@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- Socket buffer layout: `w5500_set_buffers` re-splits the 32 KB at runtime (every socket closed, as in WIZnet's
+  `wizchip_init`), `w5500_get_buffers`, and presets (`W5500_BUF_BALANCED`, `SINGLE_STREAM` 8/2/1/1/1/1/1/1,
+  `NETIF_ONLY`, `HYBRID`), each using the full 16 KB. Layout validation moved to the host-tested proto module.
 - `test_apps/w5500_native`: on-target Unity test app (IDF 5.5 and 6.x) for the blue 2x5 module on the C5 bench:
   15 tests in `[chip]` `[spi]` `[sock]` `[phy]` (module only) and `[net]` (DHCP network), with a pytest-embedded
   runner. Assertions cite the W5500 datasheet v1.1.0. Built in CI (smoke: IDF 5.5 C5).

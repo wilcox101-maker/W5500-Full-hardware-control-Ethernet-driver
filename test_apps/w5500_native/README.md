@@ -11,7 +11,7 @@ SPI2 at 8 MHz, SCLK 6, MOSI 5, MISO 4, CS 10, INT 9, RST 8. Power the module fro
 |---|---|---|
 | `[chip]` | module | VERSIONR = 0x04; soft reset (MR.RST self-clears, MAC restored); hardware reset (chip silent while RSTn low, SHAR = 0 after); 10x new/delete without a heap leak |
 | `[spi]` | module | random 2 KB write/read through socket 7 TX memory, `CONFIG_TEST_W5500_SPI_STRESS_ROUNDS` times; prints mismatches and effective rate |
-| `[sock]` | module | Sn_TX/RXBUF_SIZE read back for the default and an uneven split; invalid layouts rejected; 8 sockets open, a 9th refused, 0 KB sockets skipped |
+| `[sock]` | module | Sn_TX/RXBUF_SIZE read back for the default and an uneven split; runtime re-split (refused while a socket is open); invalid layouts rejected; 8 sockets open, a 9th refused, 0 KB sockets skipped |
 | `[phy]` | module (cable optional) | PHYCFGR agrees with the status API; power-down (OPMDC 110) and back to auto |
 | `[net]` | cable to a DHCP network with Internet | DHCP lease; ping the gateway; DNS with cache; SNTP; HTTP HEAD over a hardware TCP socket; `w5500_poll` over 2 TCP + 1 UDP |
 

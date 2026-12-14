@@ -307,3 +307,39 @@ bool w5500_proto_ip_from_str(const char *str, uint8_t ip[4])
     memcpy(ip, tmp, 4);
     return true;
 }
+
+/* ---------- Socket buffer layout ---------- */
+
+bool w5500_proto_buf_layout_ok(const uint8_t kb[W5500_PROTO_SOCK_NUM])
+{
+    if (!kb) {
+        return false;
+    }
+    unsigned total = 0;
+    for (int s = 0; s < W5500_PROTO_SOCK_NUM; s++) {
+        uint8_t v = kb[s];
+        if (v != 0 && v != 1 && v != 2 && v != 4 && v != 8 && v != 16) {
+            return false;
+        }
+        total += v;
+    }
+    return total <= W5500_PROTO_BUF_TOTAL_KB;
+}
+
+/* Order matches w5500_buf_preset_t in w5500.h. Every preset uses the full 16 KB each way. */
+static const uint8_t s_presets[][W5500_PROTO_SOCK_NUM] = {
+    {2, 2, 2, 2, 2, 2, 2, 2},       /* BALANCED: the chip's reset layout */
+    {8, 2, 1, 1, 1, 1, 1, 1},       /* SINGLE_STREAM: one bulk socket (0), seven light ones */
+    {16, 0, 0, 0, 0, 0, 0, 0},      /* NETIF_ONLY: lwIP on socket 0 (MACRAW), nothing else */
+    {4, 2, 2, 2, 2, 2, 1, 1},       /* HYBRID: lwIP on socket 0 plus hardware sockets 1-7 */
+};
+
+bool w5500_proto_buf_preset(int preset, uint8_t tx[W5500_PROTO_SOCK_NUM], uint8_t rx[W5500_PROTO_SOCK_NUM])
+{
+    if (preset < 0 || preset >= (int)(sizeof(s_presets) / sizeof(s_presets[0])) || !tx || !rx) {
+        return false;
+    }
+    memcpy(tx, s_presets[preset], W5500_PROTO_SOCK_NUM);
+    memcpy(rx, s_presets[preset], W5500_PROTO_SOCK_NUM);
+    return true;
+}

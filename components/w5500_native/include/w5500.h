@@ -157,6 +157,29 @@ typedef struct {
 typedef void (*w5500_event_cb_t)(w5500_handle_t h, w5500_event_t event, const void *data, void *arg);
 esp_err_t w5500_set_event_cb(w5500_handle_t h, w5500_event_cb_t cb, void *arg);
 
+/* ---------------- Socket buffer layout ---------------- */
+
+/* The W5500 has 16 KB of TX and 16 KB of RX memory, split among the 8 sockets: each gets 0, 1, 2, 4, 8 or
+ * 16 KB per direction, and each direction totals <= 16 KB. The chip assigns the memory sequentially from
+ * socket 0 to socket 7 (W5500 datasheet v1.1.0, 3.3 and 4.2), so resizing one socket moves the ones after it.
+ * A socket with 0 KB in either direction is never picked by W5500_SOCK_ANY. */
+typedef enum {
+    W5500_BUF_BALANCED      = 0,  /*!< 2 KB x 8 (chip reset layout) */
+    W5500_BUF_SINGLE_STREAM = 1,  /*!< 8/2/1/1/1/1/1/1: one bulk socket (0), seven light ones */
+    W5500_BUF_NETIF_ONLY    = 2,  /*!< 16/0/0/0/0/0/0/0: lwIP on socket 0 only */
+    W5500_BUF_HYBRID        = 3,  /*!< 4/2/2/2/2/2/1/1: lwIP on socket 0 plus hardware sockets 1-7 */
+} w5500_buf_preset_t;
+
+/** Fill tx_kb/rx_kb (e.g. w5500_config_t.tx_buf_kb/rx_buf_kb) with a preset layout. */
+esp_err_t w5500_buf_preset(w5500_buf_preset_t preset, uint8_t tx_kb[W5500_SOCK_NUM], uint8_t rx_kb[W5500_SOCK_NUM]);
+
+/** Re-split the socket memory at runtime. Every socket must be closed (including DHCP/DNS/SNTP/ping sockets,
+ *  and the hybrid interface stopped): ESP_ERR_INVALID_STATE otherwise. With a hybrid interface created,
+ *  socket 0 must keep >= 2 KB each way (one full Ethernet frame). Invalid layouts: ESP_ERR_INVALID_ARG. */
+esp_err_t w5500_set_buffers(w5500_handle_t h, const uint8_t tx_kb[W5500_SOCK_NUM], const uint8_t rx_kb[W5500_SOCK_NUM]);
+/** Current layout (as written to Sn_TXBUF_SIZE / Sn_RXBUF_SIZE). */
+esp_err_t w5500_get_buffers(w5500_handle_t h, uint8_t tx_kb[W5500_SOCK_NUM], uint8_t rx_kb[W5500_SOCK_NUM]);
+
 /* ---------------- Raw access & diagnostics ---------------- */
 
 /** Raw read/write of any block: bsb = W5500 block select (0 = common, 4n+1 = socket n registers,
